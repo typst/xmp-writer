@@ -264,7 +264,14 @@ impl<'a, 'n: 'a> Element<'a, 'n> {
     pub fn qualified(self, value: impl FnOnce(Element<'_, 'n>)) -> Qualified<'a, 'n> {
         self.writer.namespaces.insert(Namespace::Rdf);
         self.writer.buf.push_str("><rdf:Description>");
-        value(Element::start(self.writer, "value", Namespace::Rdf));
+        let element = Element::start(self.writer, "value", Namespace::Rdf);
+        let len = element.writer.buf.len();
+        value(element);
+        debug_assert_ne!(
+            self.writer.buf.len(),
+            len,
+            "the value closure of `Element::qualified` must write a value"
+        );
         Qualified::start(self.writer, self.name, self.namespace)
     }
 

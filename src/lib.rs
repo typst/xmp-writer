@@ -151,9 +151,6 @@ impl<'n> XmpWriter<'n> {
                 buf.push(' ');
             }
             write!(buf, "xmlns:{}=\"{}\"", namespace.prefix(), namespace.url()).unwrap();
-            if !pretty {
-                buf.push(' ');
-            }
         }
 
         buf.push('>');
@@ -1617,6 +1614,31 @@ deref!('a, 'n, FontsWriter<'a, 'n> => Array<'a, 'n>, array);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_output() {
+        let mut writer = XmpWriter::new();
+        writer.format("application/pdf");
+        writer.history().add_event().action(ResourceEventAction::Saved);
+
+        assert_eq!(
+            writer.finish(Some("uuid:about")),
+            concat!(
+                "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>",
+                r#"<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="xmp-writer">"#,
+                r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">"#,
+                r#"<rdf:Description rdf:about="uuid:about""#,
+                r#" xmlns:dc="http://purl.org/dc/elements/1.1/""#,
+                r#" xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#""#,
+                r#" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">"#,
+                r#"<dc:format>application/pdf</dc:format>"#,
+                r#"<xmpMM:History><rdf:Seq><rdf:li rdf:parseType="Resource">"#,
+                r#"<stEvt:action>saved</stEvt:action>"#,
+                r#"</rdf:li></rdf:Seq></xmpMM:History>"#,
+                r#"</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="r"?>"#,
+            )
+        );
+    }
 
     #[test]
     fn pretty_output() {

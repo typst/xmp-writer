@@ -137,6 +137,23 @@ impl<'n> XmpWriter<'n> {
         newline(&mut self.buf, self.settings.pretty, self.depth + PROPERTY_LEVEL);
     }
 
+    fn start_rdf_child(&mut self, rdf_name: &str) {
+        self.namespaces.insert(Namespace::Rdf);
+        self.depth += 1;
+        self.newline();
+        write!(self.buf, "<rdf:{rdf_name}>").unwrap();
+        self.depth += 1;
+    }
+
+    fn end_rdf_child(&mut self, rdf_name: &str, name: &str, namespace: &Namespace) {
+        self.depth -= 1;
+        self.newline();
+        write!(self.buf, "</rdf:{rdf_name}>").unwrap();
+        self.depth -= 1;
+        self.newline();
+        write!(self.buf, "</{}:{}>", namespace.prefix(), name).unwrap();
+    }
+
     /// Add a custom element to the XMP metadata.
     #[inline]
     pub fn element<'a>(
@@ -1657,9 +1674,31 @@ mod tests {
 
     #[test]
     fn pretty_output() {
+        let ns = || {
+            Namespace::Custom(Box::new(CustomNamespace::new(
+                "q",
+                "q",
+                "http://example.com/q/",
+            )))
+        };
+
         let mut writer = XmpWriter::with_settings(Settings { pretty: true });
         writer.format("application/pdf");
         writer.title([(None, "Title"), (Some(LangId("de")), "Titel")]);
+        {
+            let mut creators = writer
+                .element("creator", Namespace::DublinCore)
+                .array(RdfCollectionType::Seq);
+            let mut creator = creators.element().qualified(|e| e.value("Alice"));
+            creator.qualifier("role", ns()).value("author");
+        }
+        {
+            let mut source = writer
+                .element("source", Namespace::DublinCore)
+                .qualified(|e| e.value("Scan"));
+            source.qualifier("note", ns()).value("hi");
+            source.qualifier("list", ns()).unordered_array(["a"]);
+        }
         writer.history().add_event().action(ResourceEventAction::Saved);
 
         assert_eq!(
@@ -1671,7 +1710,8 @@ mod tests {
                 r#"    <rdf:Description rdf:about="uuid:about""#,
                 r#"      xmlns:dc="http://purl.org/dc/elements/1.1/""#,
                 r#"      xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#""#,
-                r#"      xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">"#,
+                r#"      xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/""#,
+                r#"      xmlns:q="http://example.com/q/">"#,
                 r#"      <dc:format>application/pdf</dc:format>"#,
                 r#"      <dc:title>"#,
                 r#"        <rdf:Alt>"#,
@@ -1679,6 +1719,27 @@ mod tests {
                 r#"          <rdf:li xml:lang="de">Titel</rdf:li>"#,
                 r#"        </rdf:Alt>"#,
                 r#"      </dc:title>"#,
+                r#"      <dc:creator>"#,
+                r#"        <rdf:Seq>"#,
+                r#"          <rdf:li>"#,
+                r#"            <rdf:Description>"#,
+                r#"              <rdf:value>Alice</rdf:value>"#,
+                r#"              <q:role>author</q:role>"#,
+                r#"            </rdf:Description>"#,
+                r#"          </rdf:li>"#,
+                r#"        </rdf:Seq>"#,
+                r#"      </dc:creator>"#,
+                r#"      <dc:source>"#,
+                r#"        <rdf:Description>"#,
+                r#"          <rdf:value>Scan</rdf:value>"#,
+                r#"          <q:note>hi</q:note>"#,
+                r#"          <q:list>"#,
+                r#"            <rdf:Bag>"#,
+                r#"              <rdf:li>a</rdf:li>"#,
+                r#"            </rdf:Bag>"#,
+                r#"          </q:list>"#,
+                r#"        </rdf:Description>"#,
+                r#"      </dc:source>"#,
                 r#"      <xmpMM:History>"#,
                 r#"        <rdf:Seq>"#,
                 r#"          <rdf:li rdf:parseType="Resource">"#,

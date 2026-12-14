@@ -242,6 +242,7 @@ impl<'a, 'n: 'a> Element<'a, 'n> {
         namespace: Namespace<'n>,
         attrs: impl IntoIterator<Item = (&'b str, &'b str)>,
     ) -> Self {
+        writer.newline();
         write!(writer.buf, "<{}:{}", namespace.prefix(), name).unwrap();
 
         for (key, value) in attrs {
@@ -262,8 +263,8 @@ impl<'a, 'n: 'a> Element<'a, 'n> {
     /// Sets the property to a value written by `value` and starts writing its
     /// general qualifiers.
     pub fn qualified(self, value: impl FnOnce(Element<'_, 'n>)) -> Qualified<'a, 'n> {
-        self.writer.namespaces.insert(Namespace::Rdf);
-        self.writer.buf.push_str("><rdf:Description>");
+        self.writer.buf.push('>');
+        self.writer.start_rdf_child("Description");
         let element = Element::start(self.writer, "value", Namespace::Rdf);
         let len = element.writer.buf.len();
         value(element);
@@ -356,8 +357,7 @@ impl<'a, 'n: 'a> Array<'a, 'n> {
         name: &'a str,
         namespace: Namespace<'n>,
     ) -> Self {
-        writer.namespaces.insert(Namespace::Rdf);
-        write!(writer.buf, "<rdf:{}>", kind.rdf_type()).unwrap();
+        writer.start_rdf_child(kind.rdf_type());
         Self { writer, kind, name, namespace }
     }
 
@@ -377,14 +377,8 @@ impl<'a, 'n: 'a> Array<'a, 'n> {
 
 impl Drop for Array<'_, '_> {
     fn drop(&mut self) {
-        write!(
-            self.writer.buf,
-            "</rdf:{}></{}:{}>",
-            self.kind.rdf_type(),
-            self.namespace.prefix(),
-            self.name
-        )
-        .unwrap();
+        self.writer
+            .end_rdf_child(self.kind.rdf_type(), self.name, &self.namespace);
     }
 }
 
@@ -403,6 +397,7 @@ impl<'a, 'n: 'a> Struct<'a, 'n> {
         name: &'a str,
         namespace: Namespace<'n>,
     ) -> Self {
+        writer.depth += 1;
         Self { writer, name, namespace }
     }
 
@@ -428,6 +423,8 @@ impl<'a, 'n: 'a> Struct<'a, 'n> {
 
 impl Drop for Struct<'_, '_> {
     fn drop(&mut self) {
+        self.writer.depth -= 1;
+        self.writer.newline();
         write!(self.writer.buf, "</{}:{}>", self.namespace.prefix(), self.name).unwrap();
     }
 }
@@ -462,13 +459,7 @@ impl<'a, 'n: 'a> Qualified<'a, 'n> {
 
 impl Drop for Qualified<'_, '_> {
     fn drop(&mut self) {
-        write!(
-            self.writer.buf,
-            "</rdf:Description></{}:{}>",
-            self.namespace.prefix(),
-            self.name
-        )
-        .unwrap();
+        self.writer.end_rdf_child("Description", self.name, &self.namespace);
     }
 }
 

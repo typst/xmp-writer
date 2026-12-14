@@ -929,3 +929,59 @@ impl XmpType for FontType<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ns() -> Namespace<'static> {
+        Namespace::Custom(Box::new(CustomNamespace::new(
+            "q",
+            "q",
+            "http://example.com/q/",
+        )))
+    }
+
+    #[test]
+    fn test_qualified() {
+        let mut w = XmpWriter::new();
+        {
+            let mut q = w
+                .element("format", Namespace::DublinCore)
+                .qualified(|e| e.value("application/pdf"));
+            q.qualifier("note", ns()).value("hi");
+            q.qualifier("list", ns()).unordered_array(["a", "b"]);
+        }
+        {
+            let mut creators = w
+                .element("creator", Namespace::DublinCore)
+                .array(RdfCollectionType::Seq);
+            let mut q = creators.element().qualified(|e| e.value("Alice"));
+            q.qualifier("role", ns()).value("author");
+        }
+
+        let xmp = w.finish(None);
+        assert!(xmp.contains("xmlns:q=\"http://example.com/q/\""));
+        assert!(xmp.contains(concat!(
+            "<dc:format><rdf:Description>",
+            "<rdf:value>application/pdf</rdf:value>",
+            "<q:note>hi</q:note>",
+            "<q:list><rdf:Bag><rdf:li>a</rdf:li><rdf:li>b</rdf:li></rdf:Bag></q:list>",
+            "</rdf:Description></dc:format>",
+        )));
+        assert!(xmp.contains(concat!(
+            "<dc:creator><rdf:Seq><rdf:li><rdf:Description>",
+            "<rdf:value>Alice</rdf:value>",
+            "<q:role>author</q:role>",
+            "</rdf:Description></rdf:li></rdf:Seq></dc:creator>",
+        )));
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "must write a value")]
+    fn test_qualified_without_value() {
+        let mut w = XmpWriter::new();
+        w.element("title", Namespace::DublinCore).qualified(|_| {});
+    }
+}

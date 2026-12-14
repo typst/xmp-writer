@@ -267,7 +267,7 @@ impl<'a, 'n: 'a> Element<'a, 'n> {
         value(Element::start(self.writer, "value", Namespace::Rdf));
         Qualified::start(self.writer, self.name, self.namespace)
     }
-  
+
     /// Sets the property to a URI or URL.
     pub fn uri(self, uri: &str) {
         self.writer.namespaces.insert(Namespace::Rdf);

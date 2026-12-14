@@ -89,12 +89,27 @@ pub struct XmpWriter<'a> {
 }
 
 /// Settings that control how the XMP metadata is serialized.
+///
+/// ```
+/// use xmp_writer::{Settings, XmpWriter};
+///
+/// let writer = XmpWriter::with_settings(Settings::default().with_pretty(true));
+/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Settings {
     /// Whether to enable pretty-writing.
     ///
     /// _Default value_: `false`.
     pub pretty: bool,
+}
+
+impl Settings {
+    /// Set whether to enable pretty-writing.
+    pub fn with_pretty(mut self, pretty: bool) -> Self {
+        self.pretty = pretty;
+        self
+    }
 }
 
 const INDENT: usize = 2;

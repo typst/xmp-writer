@@ -7,6 +7,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # v1.100.0
+        with:
+          components: "rustfmt"
+      - run: cargo fmt --check
       - run: cargo build
       - run: cargo test
 

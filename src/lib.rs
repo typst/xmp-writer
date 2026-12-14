@@ -29,7 +29,7 @@ colors.add_colorant().swatch_name("Red");
 colors.add_colorant().swatch_name("Green");
 drop(colors);
 
-writer.creator_tool("xmp-writer 0.3.3");
+writer.creator_tool("xmp-writer 0.3.4");
 
 println!("{}", writer.finish(None));
 ```
